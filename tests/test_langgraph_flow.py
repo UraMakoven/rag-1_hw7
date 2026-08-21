@@ -1,5 +1,8 @@
 import sys
+from datetime import date
 from pathlib import Path
+from functools import wraps
+from pprint import pprint
 
 sys.path.insert(
     0,
@@ -11,40 +14,121 @@ from scripts.langgraph_flow import (
     create_initial_state,
 )
 
+def dialog_test(messages: list[str]):
+    def decorator(test_function):
 
-def run_dialog(messages: list[str]):
+        @wraps(test_function)
+        def wrapper():
 
-    state = create_initial_state(
-        messages[0]
-    )
+            print(f"\n{'-' * 70}")
+            print(f"TEST: {test_function.__name__}")
+            print(f"{'-' * 70}\n")
 
-    state = app.invoke(state)
+            state = create_initial_state(
+                messages[0]
+            )
 
-    for message in messages[1:]:
+            print("\n\n## Dialog\n")
 
-        if state["finished"]:
-            break
+            print(f"**User:** {messages[0]}\n")
 
-        state["user_goal"] = message
+            state = app.invoke(state)
 
-        state = app.invoke(state)
+            print(
+                f"**Assistant:** "
+                f"{state['final_answer']}"
+            )
 
-    return state
+            for message in messages[1:]:
 
+                if state["finished"]:
+                    break
+
+                state["user_goal"] = message
+
+                print()
+                print(f"**User:** {message}\n")
+
+                state = app.invoke(state)
+
+                print(
+                    f"**Assistant:** "
+                    f"{state['final_answer']}"
+                )
+
+            print("\n\n## Workflow\n")
+
+            print(
+                f"**Selected route:** "
+                f"`{state['selected_route']}`"
+            )
+
+            print()
+
+            print(
+                "**Executed nodes:** "
+                f"`{' → '.join(state['executed_nodes'])}`"
+            )
+
+            print("\n\n## Tool calls\n")
+
+            if state["tool_calls"]:
+
+                for call in state["tool_calls"]:
+
+                    print(
+                        f"- `{call['tool']}`"
+                    )
+
+                    if call["args"]:
+                        print(
+                            f"  - Args: `{call['args']}`"
+                        )
+
+            else:
+
+                print("No tool calls.")
+
+            print("\n\n## Final state\n")
+
+            print("```")
+            pprint(
+                state,
+                sort_dicts=False,
+            )
+            print("```")
+
+            print("\n\n## Final answer\n")
+
+            print(state["final_answer"])
+
+            print(f"\n\n{ '-' * 70 }\n")
+
+            # Run actual test assertions.
+            test_function(state)
+
+            print(
+                f"\n\n[PASS] {test_function.__name__}"
+            )
+
+            return state
+
+        return wrapper
+
+    return decorator
 
 # ============================================================
 # 1. CLARIFICATION
 # ============================================================
 
-def test_clarification_then_vacation():
-
-    state = run_dialog([
-        "привет",
-        "хочу в отпуск",
-        "01.10.2026",
-        "10.10.2026",
-        "да",
-    ])
+@dialog_test([
+    "привет",
+    "хочу в отпуск",
+    "01.10.2026",
+    "10.10.2026",
+    "да",
+])
+def test_clarification_then_vacation(state):
 
     assert state["selected_route"] == "vacation"
 
@@ -69,19 +153,16 @@ def test_clarification_then_vacation():
 # ============================================================
 # 2. VACATION
 # ============================================================
-
-def test_vacation_success():
-
-    state = run_dialog([
-        "хочу в отпуск",
-        "01.10.2026",
-        "10.10.2026",
-        "да",
-    ])
+@dialog_test([
+    "хочу в отпуск",
+    "01.10.2026",
+    "10.10.2026",
+    "да",
+])
+def test_vacation_success(state):
 
     assert state["selected_route"] == "vacation"
 
-    # Classifier should execute only once.
     assert state["executed_nodes"].count(
         "classify_request"
     ) == 1
@@ -92,9 +173,9 @@ def test_vacation_success():
 
     vacation = state["vacation"]
 
-    assert vacation["start_date"] == "01.10.2026"
+    assert vacation["start_date"] == date(2026, 10, 1)
 
-    assert vacation["end_date"] == "10.10.2026"
+    assert vacation["end_date"] == date(2026, 10, 10)
 
     assert vacation["available_days"] == 14
 
@@ -126,9 +207,7 @@ def test_vacation_success():
 # 3. BUSINESS TRIP
 # ============================================================
 
-def test_business_trip_success():
-
-    state = run_dialog([
+@dialog_test([
         "хочу в командировку",
         "01.11.2026",
         "05.11.2026",
@@ -136,6 +215,7 @@ def test_business_trip_success():
         "встреча с клиентом",
         "да",
     ])
+def test_business_trip_success(state):
 
     assert state["selected_route"] == "business_trip"
 
@@ -149,9 +229,9 @@ def test_business_trip_success():
 
     trip = state["business_trip"]
 
-    assert trip["start_date"] == "01.11.2026"
+    assert trip["start_date"] == date(2026, 11, 1)
 
-    assert trip["end_date"] == "05.11.2026"
+    assert trip["end_date"] == date(2026, 11, 5)
 
     assert trip["destination"] == "Бухарест"
 
@@ -182,14 +262,12 @@ def test_business_trip_success():
 # ============================================================
 # 4. VACATION LIMIT
 # ============================================================
-
-def test_vacation_exceeds_balance():
-
-    state = run_dialog([
+@dialog_test([
         "хочу в отпуск",
         "10.10.2026",
         "10.10.2027",
     ])
+def test_vacation_exceeds_balance(state):
 
     vacation = state["vacation"]
 
@@ -213,14 +291,13 @@ def test_vacation_exceeds_balance():
 # 5. VACATION CANCEL
 # ============================================================
 
-def test_vacation_cancel():
-
-    state = run_dialog([
+@dialog_test([
         "хочу в отпуск",
         "01.10.2026",
         "10.10.2026",
         "нет",
     ])
+def test_vacation_cancel(state):
 
     assert state["selected_route"] == "vacation"
 
@@ -240,9 +317,7 @@ def test_vacation_cancel():
 # 6. BUSINESS TRIP CANCEL
 # ============================================================
 
-def test_business_trip_cancel():
-
-    state = run_dialog([
+@dialog_test([
         "хочу в командировку",
         "01.11.2026",
         "05.11.2026",
@@ -250,6 +325,7 @@ def test_business_trip_cancel():
         "встреча с клиентом",
         "нет",
     ])
+def test_business_trip_cancel(state):
 
     assert state["selected_route"] == "business_trip"
 

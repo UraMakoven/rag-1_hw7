@@ -38,9 +38,9 @@ TESTS = [
 
 def main():
 
-    print("=" * 60)
+    print("-" * 60)
     print("LANGGRAPH WORKFLOW TESTS")
-    print("=" * 60)
+    print("-" * 60)
 
     passed = 0
 
@@ -51,7 +51,7 @@ def main():
             test_function()
 
             print(
-                f"[PASS] {name}"
+                f"\n[PASS] {name}"
             )
 
             passed += 1
@@ -59,7 +59,7 @@ def main():
         except AssertionError as error:
 
             print(
-                f"[FAIL] {name}"
+                f"\n[FAIL] {name}"
             )
 
             if error:
@@ -70,7 +70,7 @@ def main():
         except Exception as error:
 
             print(
-                f"[ERROR] {name}"
+                f"\n[ERROR] {name}"
             )
 
             print(
@@ -78,14 +78,14 @@ def main():
                 f"{error}"
             )
 
-    print("=" * 60)
+    print("-" * 60)
 
     print(
         f"RESULT: "
         f"{passed}/{len(TESTS)} tests passed"
     )
 
-    print("=" * 60)
+    print("-" * 60)
 
     if passed != len(TESTS):
         raise SystemExit(1)

@@ -1,6 +1,6 @@
 from __future__ import annotations
 
-from datetime import datetime
+from datetime import datetime, date
 from typing import Any, TypedDict
 
 from langgraph.graph import END, START, StateGraph
@@ -11,15 +11,15 @@ from langgraph.graph import END, START, StateGraph
 # ============================================================
 
 class VacationData(TypedDict):
-    start_date: str | None
-    end_date: str | None
+    start_date: date | None
+    end_date: date | None
     available_days: int | None
     requested_days: int | None
 
 
 class BusinessTripData(TypedDict):
-    start_date: str | None
-    end_date: str | None
+    start_date: date | None
+    end_date: date | None
     destination: str | None
     purpose: str | None
 
@@ -59,8 +59,8 @@ def check_vacation_balance() -> dict[str, Any]:
 
 
 def create_vacation_request(
-    start_date: str,
-    end_date: str,
+    start_date: date,
+    end_date: date,
 ) -> dict[str, Any]:
     return {
         "request_id": "VAC-2026-001",
@@ -81,8 +81,8 @@ def check_business_trip_policy(
 
 
 def create_business_trip_request(
-    start_date: str,
-    end_date: str,
+    start_date: date,
+    end_date: date,
     destination: str,
     purpose: str,
 ) -> dict[str, Any]:
@@ -112,32 +112,32 @@ def trace_node(
     return nodes
 
 
-def parse_date(value: str) -> datetime | None:
+def parse_date(value: str) -> date | None:
 
     try:
         return datetime.strptime(
             value.strip(),
             "%d.%m.%Y",
-        )
+        ).date()
     except ValueError:
         return None
 
 
 def calculate_days(
-    start_date: str,
-    end_date: str,
+    start_date: date | None,
+    end_date: date | None,
 ) -> int | None:
 
-    start = parse_date(start_date)
-    end = parse_date(end_date)
+    # start = parse_date(start_date)
+    # end = parse_date(end_date)
 
-    if start is None or end is None:
+    if start_date is None or end_date is None:
         return None
 
-    if end < start:
+    if end_date < start_date:
         return None
 
-    return (end - start).days + 1
+    return (end_date - start_date).days + 1
 
 
 def is_confirmation(message: str) -> bool:
@@ -268,9 +268,10 @@ def vacation_workflow(
 
         updated_vacation = dict(vacation)
 
-        updated_vacation["start_date"] = (
-            date.strftime("%d.%m.%Y")
-        )
+        updated_vacation["start_date"] = date
+        # (
+        #     date.strftime("%d.%m.%Y")
+        # )
 
         updates["vacation"] = updated_vacation
         updates["current_step"] = "collect_end_date"
@@ -303,9 +304,10 @@ def vacation_workflow(
 
         updated_vacation = dict(vacation)
 
-        updated_vacation["end_date"] = (
-            date.strftime("%d.%m.%Y")
-        )
+        updated_vacation["end_date"] = date
+        # (
+        #     date.strftime("%d.%m.%Y")
+        # )
 
         requested_days = calculate_days(
             updated_vacation["start_date"],
@@ -519,9 +521,10 @@ def business_trip_workflow(
 
         updated_trip = dict(trip)
 
-        updated_trip["start_date"] = (
-            date.strftime("%d.%m.%Y")
-        )
+        updated_trip["start_date"] = date
+        # (
+        #     date.strftime("%d.%m.%Y")
+        # )
 
         updates["business_trip"] = updated_trip
         updates["current_step"] = "collect_end_date"
@@ -554,9 +557,10 @@ def business_trip_workflow(
 
         updated_trip = dict(trip)
 
-        updated_trip["end_date"] = (
-            date.strftime("%d.%m.%Y")
-        )
+        updated_trip["end_date"] = date
+        # (
+        #     date.strftime("%d.%m.%Y")
+        # )
 
         if calculate_days(
             updated_trip["start_date"],
