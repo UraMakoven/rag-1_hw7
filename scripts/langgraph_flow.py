@@ -6,16 +6,11 @@ from typing import Any, TypedDict
 from langgraph.graph import END, START, StateGraph
 
 
-# ============================================================
-# DATA STRUCTURES
-# ============================================================
-
 class VacationData(TypedDict):
     start_date: date | None
     end_date: date | None
     available_days: int | None
     requested_days: int | None
-
 
 class BusinessTripData(TypedDict):
     start_date: date | None
@@ -23,40 +18,29 @@ class BusinessTripData(TypedDict):
     destination: str | None
     purpose: str | None
 
-
 class AgentState(TypedDict):
-    # Common workflow state
     user_goal: str
     selected_route: str | None
     current_step: str
 
-    # Workflow-specific state
     vacation: VacationData
     business_trip: BusinessTripData
 
-    # Agent execution state
     tool_calls: list[dict[str, Any]]
     observations: list[dict[str, Any]]
     executed_nodes: list[str]
 
-    # Confirmation
     confirmation_required: bool
     confirmed: bool
 
-    # Result
     final_answer: str | None
     finished: bool
 
-
-# ============================================================
 # MOCK TOOLS
-# ============================================================
-
 def check_vacation_balance() -> dict[str, Any]:
     return {
         "available_days": 14,
     }
-
 
 def create_vacation_request(
     start_date: date,
@@ -69,7 +53,6 @@ def create_vacation_request(
         "end_date": end_date,
     }
 
-
 def check_business_trip_policy(
     destination: str,
 ) -> dict[str, Any]:
@@ -78,7 +61,6 @@ def check_business_trip_policy(
         "destination": destination,
         "daily_limit": 100,
     }
-
 
 def create_business_trip_request(
     start_date: date,
@@ -95,25 +77,18 @@ def create_business_trip_request(
         "purpose": purpose,
     }
 
-
-# ============================================================
 # HELPERS
-# ============================================================
-
 def trace_node(
     state: AgentState,
     node_name: str,
 ) -> list[str]:
-
     nodes = list(state["executed_nodes"])
 
     nodes.append(node_name)
 
     return nodes
 
-
 def parse_date(value: str) -> date | None:
-
     try:
         return datetime.strptime(
             value.strip(),
@@ -122,15 +97,10 @@ def parse_date(value: str) -> date | None:
     except ValueError:
         return None
 
-
 def calculate_days(
     start_date: date | None,
     end_date: date | None,
 ) -> int | None:
-
-    # start = parse_date(start_date)
-    # end = parse_date(end_date)
-
     if start_date is None or end_date is None:
         return None
 
@@ -139,9 +109,7 @@ def calculate_days(
 
     return (end_date - start_date).days + 1
 
-
 def is_confirmation(message: str) -> bool:
-
     return message.lower().strip() in {
         "да",
         "д",
@@ -151,9 +119,7 @@ def is_confirmation(message: str) -> bool:
         "подтвердить",
     }
 
-
 def is_rejection(message: str) -> bool:
-
     return message.lower().strip() in {
         "нет",
         "н",
@@ -162,7 +128,6 @@ def is_rejection(message: str) -> bool:
         "отмена",
         "отменить",
     }
-
 
 def add_tool_call(
     state: AgentState,
@@ -173,7 +138,6 @@ def add_tool_call(
     list[dict[str, Any]],
     list[dict[str, Any]],
 ]:
-
     tool_calls = list(state["tool_calls"])
     observations = list(state["observations"])
 
@@ -189,13 +153,8 @@ def add_tool_call(
 
     return tool_calls, observations
 
-
-# ============================================================
 # ROUTING
-# ============================================================
-
 def determine_route(message: str) -> str:
-
     message_lower = message.lower()
 
     if "отпуск" in message_lower:
@@ -206,15 +165,10 @@ def determine_route(message: str) -> str:
 
     return "clarification"
 
-
-# ============================================================
 # NODE: CLASSIFY REQUEST
-# ============================================================
-
 def classify_request(
     state: AgentState,
 ) -> dict[str, Any]:
-
     route = determine_route(
         state["user_goal"]
     )
@@ -228,15 +182,10 @@ def classify_request(
         ),
     }
 
-
-# ============================================================
 # NODE: VACATION
-# ============================================================
-
 def vacation_workflow(
     state: AgentState,
 ) -> dict[str, Any]:
-
     vacation = state["vacation"]
     message = state["user_goal"]
 
@@ -247,16 +196,11 @@ def vacation_workflow(
         ),
     }
 
-    # --------------------------------------------------------
     # Start date
-    # --------------------------------------------------------
-
     if vacation["start_date"] is None:
-
         date = parse_date(message)
 
         if date is None:
-
             updates["current_step"] = "collect_start_date"
 
             updates["final_answer"] = (
@@ -269,9 +213,6 @@ def vacation_workflow(
         updated_vacation = dict(vacation)
 
         updated_vacation["start_date"] = date
-        # (
-        #     date.strftime("%d.%m.%Y")
-        # )
 
         updates["vacation"] = updated_vacation
         updates["current_step"] = "collect_end_date"
@@ -283,16 +224,11 @@ def vacation_workflow(
 
         return updates
 
-    # --------------------------------------------------------
     # End date
-    # --------------------------------------------------------
-
     if vacation["end_date"] is None:
-
         date = parse_date(message)
 
         if date is None:
-
             updates["current_step"] = "collect_end_date"
 
             updates["final_answer"] = (
@@ -305,9 +241,6 @@ def vacation_workflow(
         updated_vacation = dict(vacation)
 
         updated_vacation["end_date"] = date
-        # (
-        #     date.strftime("%d.%m.%Y")
-        # )
 
         requested_days = calculate_days(
             updated_vacation["start_date"],
@@ -315,7 +248,6 @@ def vacation_workflow(
         )
 
         if requested_days is None:
-
             updated_vacation["start_date"] = None
             updated_vacation["end_date"] = None
 
@@ -336,15 +268,10 @@ def vacation_workflow(
         updates["vacation"] = updated_vacation
         updates["current_step"] = "check_balance"
 
-        # Continue processing balance in the same node.
         vacation = updated_vacation
 
-    # --------------------------------------------------------
     # Check vacation balance
-    # --------------------------------------------------------
-
     if vacation["available_days"] is None:
-
         result = check_vacation_balance()
 
         tool_calls, observations = add_tool_call(
@@ -366,10 +293,7 @@ def vacation_workflow(
 
         vacation = updated_vacation
 
-    # --------------------------------------------------------
     # Check balance
-    # --------------------------------------------------------
-
     requested_days = vacation["requested_days"]
     available_days = vacation["available_days"]
 
@@ -378,7 +302,6 @@ def vacation_workflow(
         and available_days is not None
         and requested_days > available_days
     ):
-
         updates["current_step"] = "finished"
         updates["finished"] = True
 
@@ -390,12 +313,8 @@ def vacation_workflow(
 
         return updates
 
-    # --------------------------------------------------------
     # Confirmation
-    # --------------------------------------------------------
-
     if not state["confirmation_required"]:
-
         updates["current_step"] = "confirmation"
         updates["confirmation_required"] = True
 
@@ -410,12 +329,8 @@ def vacation_workflow(
 
         return updates
 
-    # --------------------------------------------------------
     # Cancel
-    # --------------------------------------------------------
-
     if is_rejection(message):
-
         updates["current_step"] = "finished"
         updates["finished"] = True
         updates["confirmed"] = False
@@ -427,12 +342,8 @@ def vacation_workflow(
 
         return updates
 
-    # --------------------------------------------------------
     # Invalid confirmation
-    # --------------------------------------------------------
-
     if not is_confirmation(message):
-
         updates["current_step"] = "confirmation"
 
         updates["final_answer"] = (
@@ -443,10 +354,7 @@ def vacation_workflow(
 
         return updates
 
-    # --------------------------------------------------------
     # Create request
-    # --------------------------------------------------------
-
     result = create_vacation_request(
         start_date=vacation["start_date"],
         end_date=vacation["end_date"],
@@ -482,14 +390,10 @@ def vacation_workflow(
     return updates
 
 
-# ============================================================
 # NODE: BUSINESS TRIP
-# ============================================================
-
 def business_trip_workflow(
     state: AgentState,
 ) -> dict[str, Any]:
-
     trip = state["business_trip"]
     message = state["user_goal"]
 
@@ -500,16 +404,11 @@ def business_trip_workflow(
         ),
     }
 
-    # --------------------------------------------------------
     # Start date
-    # --------------------------------------------------------
-
     if trip["start_date"] is None:
-
         date = parse_date(message)
 
         if date is None:
-
             updates["current_step"] = "collect_start_date"
 
             updates["final_answer"] = (
@@ -522,9 +421,6 @@ def business_trip_workflow(
         updated_trip = dict(trip)
 
         updated_trip["start_date"] = date
-        # (
-        #     date.strftime("%d.%m.%Y")
-        # )
 
         updates["business_trip"] = updated_trip
         updates["current_step"] = "collect_end_date"
@@ -536,16 +432,11 @@ def business_trip_workflow(
 
         return updates
 
-    # --------------------------------------------------------
     # End date
-    # --------------------------------------------------------
-
     if trip["end_date"] is None:
-
         date = parse_date(message)
 
         if date is None:
-
             updates["current_step"] = "collect_end_date"
 
             updates["final_answer"] = (
@@ -558,15 +449,11 @@ def business_trip_workflow(
         updated_trip = dict(trip)
 
         updated_trip["end_date"] = date
-        # (
-        #     date.strftime("%d.%m.%Y")
-        # )
 
         if calculate_days(
             updated_trip["start_date"],
             updated_trip["end_date"],
         ) is None:
-
             updated_trip["start_date"] = None
             updated_trip["end_date"] = None
 
@@ -591,12 +478,8 @@ def business_trip_workflow(
             ),
         }
 
-    # --------------------------------------------------------
     # Destination
-    # --------------------------------------------------------
-
     if trip["destination"] is None:
-
         updated_trip = dict(trip)
 
         updated_trip["destination"] = message.strip()
@@ -610,12 +493,8 @@ def business_trip_workflow(
 
         return updates
 
-    # --------------------------------------------------------
     # Purpose
-    # --------------------------------------------------------
-
     if trip["purpose"] is None:
-
         updated_trip = dict(trip)
 
         updated_trip["purpose"] = message.strip()
@@ -625,10 +504,7 @@ def business_trip_workflow(
 
         trip = updated_trip
 
-    # --------------------------------------------------------
     # Policy
-    # --------------------------------------------------------
-
     policy_checked = any(
         observation["tool"]
         == "check_business_trip_policy"
@@ -636,7 +512,6 @@ def business_trip_workflow(
     )
 
     if not policy_checked:
-
         result = check_business_trip_policy(
             destination=trip["destination"],
         )
@@ -654,7 +529,6 @@ def business_trip_workflow(
         updates["observations"] = observations
 
         if not result["allowed"]:
-
             updates["current_step"] = "finished"
             updates["finished"] = True
 
@@ -665,12 +539,8 @@ def business_trip_workflow(
 
             return updates
 
-    # --------------------------------------------------------
     # Confirmation
-    # --------------------------------------------------------
-
     if not state["confirmation_required"]:
-
         updates["current_step"] = "confirmation"
         updates["confirmation_required"] = True
 
@@ -686,12 +556,8 @@ def business_trip_workflow(
 
         return updates
 
-    # --------------------------------------------------------
     # Cancel
-    # --------------------------------------------------------
-
     if is_rejection(message):
-
         updates["current_step"] = "finished"
         updates["finished"] = True
         updates["confirmed"] = False
@@ -703,12 +569,8 @@ def business_trip_workflow(
 
         return updates
 
-    # --------------------------------------------------------
     # Invalid confirmation
-    # --------------------------------------------------------
-
     if not is_confirmation(message):
-
         updates["current_step"] = "confirmation"
 
         updates["final_answer"] = (
@@ -719,10 +581,7 @@ def business_trip_workflow(
 
         return updates
 
-    # --------------------------------------------------------
     # Create request
-    # --------------------------------------------------------
-
     result = create_business_trip_request(
         start_date=trip["start_date"],
         end_date=trip["end_date"],
@@ -762,15 +621,10 @@ def business_trip_workflow(
 
     return updates
 
-
-# ============================================================
 # NODE: CLARIFICATION
-# ============================================================
-
 def clarification(
     state: AgentState,
 ) -> dict[str, Any]:
-
     return {
         "selected_route": None,
         "current_step": "waiting_for_route",
@@ -786,23 +640,16 @@ def clarification(
         ),
     }
 
-
-# ============================================================
 # ROUTING
-# ============================================================
-
 def initial_route(state: AgentState) -> str:
-
     if state["selected_route"] is not None:
         return state["selected_route"]
 
     return "classify_request"
 
-
 def after_classification(
     state: AgentState,
 ) -> str:
-
     route = state["selected_route"]
 
     if route == "vacation":
@@ -813,13 +660,8 @@ def after_classification(
 
     return "clarification"
 
-
-# ============================================================
 # GRAPH
-# ============================================================
-
 def build_graph():
-
     workflow = StateGraph(AgentState)
 
     workflow.add_node(
@@ -842,10 +684,7 @@ def build_graph():
         clarification,
     )
 
-    # --------------------------------------------------------
     # START
-    # --------------------------------------------------------
-
     workflow.add_conditional_edges(
         START,
         initial_route,
@@ -857,10 +696,7 @@ def build_graph():
         },
     )
 
-    # --------------------------------------------------------
     # CLASSIFIER -> WORKFLOW
-    # --------------------------------------------------------
-
     workflow.add_conditional_edges(
         "classify_request",
         after_classification,
@@ -871,10 +707,7 @@ def build_graph():
         },
     )
 
-    # --------------------------------------------------------
     # END
-    # --------------------------------------------------------
-
     workflow.add_edge(
         "vacation_workflow",
         END,
@@ -892,18 +725,27 @@ def build_graph():
 
     return workflow.compile()
 
+def save_graph():
+    graph = app.get_graph()
+
+    mermaid = graph.draw_mermaid()
+
+    with open(
+        "langgraph_graph.md",
+        "w",
+        encoding="utf-8",
+    ) as f:
+        f.write("```mermaid\n")
+        f.write(mermaid)
+        f.write("\n```\n")
 
 app = build_graph()
+#save_graph()
 
-
-# ============================================================
 # STATE FACTORY
-# ============================================================
-
 def create_initial_state(
     message: str,
 ) -> AgentState:
-
     return {
         "user_goal": message,
 
@@ -935,26 +777,17 @@ def create_initial_state(
         "finished": False,
     }
 
-
-# ============================================================
 # PROCESS MESSAGE
-# ============================================================
-
 def process_message(
     state: AgentState,
     message: str,
 ) -> AgentState:
-
     state["user_goal"] = message
 
     return app.invoke(state)
 
-# ============================================================
 # INTERACTIVE MODE
-# ============================================================
-
 def main():
-
     print("=" * 60)
     print("HR AGENT — LANGGRAPH")
     print("=" * 60)
@@ -962,7 +795,6 @@ def main():
     state = create_initial_state("")
 
     while not state["finished"]:
-
         message = input("\nUser: ").strip()
 
         if not message:
@@ -1000,7 +832,6 @@ def main():
 
     print("\nFinal state:")
     print(state)
-
 
 if __name__ == "__main__":
     main()
