@@ -25,4 +25,15 @@ graph TD;
 	classDef first fill-opacity:0
 	classDef last fill:#bfb6fc
 
+    classDef first fill:#DCFCE7,stroke:#16A34A,stroke-width:2px,color:#166534;
+    classDef last fill:#DCFCE7,stroke:#16A34A,stroke-width:2px,color:#166534;
+
+    classDef classifier fill:#FFE0B2,stroke:#E65100,stroke-width:2px,color:#222222;
+    classDef workflow fill:#BBDEFB,stroke:#1565C0,stroke-width:2px,color:#222222;
+    classDef clarificationNode fill:#FFF9C4,stroke:#F9A825,stroke-width:2px,color:#222222;
+
+    class classify_request classifier;
+    class vacation_workflow,business_trip_workflow workflow;
+    class clarification clarificationNode;
+    
 ```

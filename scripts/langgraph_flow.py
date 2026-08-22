@@ -730,6 +730,21 @@ def save_graph():
 
     mermaid = graph.draw_mermaid()
 
+    styles = """
+    classDef first fill:#DCFCE7,stroke:#16A34A,stroke-width:2px,color:#166534;
+    classDef last fill:#DCFCE7,stroke:#16A34A,stroke-width:2px,color:#166534;
+
+    classDef classifier fill:#FFE0B2,stroke:#E65100,stroke-width:2px,color:#222222;
+    classDef workflow fill:#BBDEFB,stroke:#1565C0,stroke-width:2px,color:#222222;
+    classDef clarificationNode fill:#FFF9C4,stroke:#F9A825,stroke-width:2px,color:#222222;
+
+    class classify_request classifier;
+    class vacation_workflow,business_trip_workflow workflow;
+    class clarification clarificationNode;
+    """
+
+    mermaid = mermaid.rstrip() + "\n" + styles
+
     with open(
         "langgraph_graph.md",
         "w",
@@ -740,7 +755,7 @@ def save_graph():
         f.write("\n```\n")
 
 app = build_graph()
-#save_graph()
+save_graph()
 
 # STATE FACTORY
 def create_initial_state(
